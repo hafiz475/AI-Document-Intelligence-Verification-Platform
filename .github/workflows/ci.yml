@@ -112,16 +112,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.13.0"
+          node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - name: Start deterministic product stack
         run: ASSUREAI_AI_PROVIDER=development ASSUREAI_EMBEDDING_PROVIDER=development docker compose up -d --build
-      - name: Install browser test dependencies
+      - name: Install browser test packages
         working-directory: apps/web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        run: npm ci
+      - name: Install Chromium and system dependencies
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
       - name: Run E2E, visual, accessibility, and responsive tests
         working-directory: apps/web
         run: npm run test:browser
