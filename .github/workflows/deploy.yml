@@ -69,13 +69,13 @@ jobs:
           category=UNKNOWN
           if grep -Eiq 'no space left|disk quota|ENOSPC' deploy.log; then
             category=STORAGE
-          elif grep -Eiq 'network .*recreat|pool overlaps|address already in use' deploy.log; then
+          elif grep -Eiq 'network .*recreat|pool overlaps|address already in use|port is already allocated|active endpoints' deploy.log; then
             category=NETWORK
-          elif grep -Eiq 'alembic|migration|sqlalchemy|database.*error' deploy.log; then
+          elif grep -Eiq 'alembic.*(error|failed)|migration.*(error|failed)|sqlalchemy\.exc|psycopg.*error|database.*error' deploy.log; then
             category=MIGRATION
           elif grep -Eiq 'permission denied|operation not permitted' deploy.log; then
             category=PERMISSIONS
-          elif grep -Eiq 'unhealthy|did not become ready|healthcheck' deploy.log; then
+          elif grep -Eiq 'unhealthy|did not become ready|healthcheck|dependency failed to start|service .* failed' deploy.log; then
             category=READINESS
           fi
           echo "::error title=Azure deployment failed::Sanitized failure category: $category. No remote log content was published."
