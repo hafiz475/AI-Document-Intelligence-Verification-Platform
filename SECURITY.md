@@ -25,8 +25,9 @@ in a public issue.
 - Report content is serialized from typed read models and rendered by React escaping.
   Export does not fetch remote URLs or execute document HTML. Share creation/revocation,
   access, export, and bulk review are audited without the raw token.
-- The optional HTTPS proxy trusts forwarded headers only from fixed private Compose
-  addresses. HSTS and secure cookies are enabled only with a verified HTTPS deployment.
+- The optional HTTPS proxy trusts forwarded headers only from Docker's private bridge
+  range, while the API itself has no host-published port. HSTS and secure cookies are
+  enabled only with a verified HTTPS deployment.
 
 ## Share-link response
 

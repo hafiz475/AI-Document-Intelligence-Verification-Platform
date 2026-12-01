@@ -26,10 +26,6 @@ services:
       web:
         condition: service_started
     mem_limit: 128m
-    networks:
-      default:
-        ipv4_address: 172.30.77.11
-
   certbot-bootstrap:
     image: certbot/certbot:v3.1.0
     profiles: ["tls-bootstrap"]

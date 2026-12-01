@@ -15,9 +15,10 @@ HTTP until a real domain is configured; configuration readiness is not live HTTP
 5. For OIDC, register the exact HTTPS origin/redirect URI with the provider. The
    issuer, audience, and JWKS values remain backend-only.
 
-The default proxy trust list is `172.30.77.10,172.30.77.11`, matching the fixed web and
-gateway addresses in `docker-compose.prod.yml` and `docker-compose.https.yml`. Do not use
-`*`. If the subnet changes, update both the Compose IPs and trust list together.
+The default proxy trust list is Docker's private bridge pool, `172.16.0.0/12`. The API
+has no host-published port, so forwarded headers can arrive only through another
+container on a private Compose network. Do not use `*`. If Docker uses a custom private
+pool, set `ASSUREAI_FORWARDED_ALLOW_IPS` to that narrower CIDR.
 
 ## Bootstrap the certificate
 

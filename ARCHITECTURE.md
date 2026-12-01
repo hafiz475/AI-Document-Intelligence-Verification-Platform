@@ -19,10 +19,10 @@ because the current extraction libraries do not return a reliable source geometr
 Document comparison is an exact comparison over normalized or human-corrected values,
 not a semantic-difference engine.
 
-The optional TLS gateway terminates HTTPS before the API/web containers. Only two fixed
-private proxy IPs may supply forwarded headers. HTTP deployments remain available for
-the existing demo, while the TLS overlay requires real DNS and a Let's Encrypt
-certificate before startup.
+The optional TLS gateway terminates HTTPS before the API/web containers. Only peers in
+Docker's private bridge range may supply forwarded headers, and the API has no
+host-published port. HTTP deployments remain available for the existing demo, while the
+TLS overlay requires real DNS and a Let's Encrypt certificate before startup.
 
 ## Productization Phase 1 boundary
 
