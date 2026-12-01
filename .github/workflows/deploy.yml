@@ -61,7 +61,24 @@ jobs:
         run: |
           printf '%s\n' "$DEPLOY_REVISION" > .deploy-revision
           tar --exclude=.git -czf - . |
-            ssh -i ~/.ssh/assureai_deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$AZURE_VM_USER@$AZURE_VM_HOST"
+            ssh -i ~/.ssh/assureai_deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$AZURE_VM_USER@$AZURE_VM_HOST" >deploy.log 2>&1
+
+      - name: Classify remote deployment failure
+        if: failure()
+        run: |
+          category=UNKNOWN
+          if grep -Eiq 'no space left|disk quota|ENOSPC' deploy.log; then
+            category=STORAGE
+          elif grep -Eiq 'network .*recreat|pool overlaps|address already in use' deploy.log; then
+            category=NETWORK
+          elif grep -Eiq 'alembic|migration|sqlalchemy|database.*error' deploy.log; then
+            category=MIGRATION
+          elif grep -Eiq 'permission denied|operation not permitted' deploy.log; then
+            category=PERMISSIONS
+          elif grep -Eiq 'unhealthy|did not become ready|healthcheck' deploy.log; then
+            category=READINESS
+          fi
+          echo "::error title=Azure deployment failed::Sanitized failure category: $category. No remote log content was published."
 
       - name: Verify public readiness
         env:
