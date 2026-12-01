@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const browserExecutable = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 600_000,
@@ -14,7 +16,10 @@ export default defineConfig({
       ]
     : "list",
   outputDir: "test-results",
-  snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
+  snapshotPathTemplate:
+    process.platform === "win32"
+      ? "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}"
+      : "{testDir}/__screenshots__/{platform}/{testFilePath}/{arg}{ext}",
   expect: {
     timeout: 30_000,
     toHaveScreenshot: { animations: "disabled", maxDiffPixelRatio: 0.02 },
@@ -32,7 +37,11 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        ...(process.env.CI ? { channel: "chrome" } : {}),
+        ...(browserExecutable
+          ? { launchOptions: { executablePath: browserExecutable } }
+          : process.env.CI
+            ? { channel: "chrome" }
+            : {}),
       },
     },
   ],
