@@ -73,8 +73,20 @@ jobs:
             category=NETWORK
           elif grep -Eiq 'alembic.*(error|failed)|migration.*(error|failed)|sqlalchemy\.exc|psycopg.*error|database.*error' deploy.log; then
             category=MIGRATION
+          elif grep -Eiq 'validationerror|settings.*(error|invalid)|configuration.*(error|invalid)' deploy.log; then
+            category=CONFIGURATION
           elif grep -Eiq 'permission denied|operation not permitted' deploy.log; then
             category=PERMISSIONS
+          elif grep -Eiq '(postgres|database).*(unhealthy|failed to start)|service .*postgres.*failed' deploy.log; then
+            category=POSTGRES_READINESS
+          elif grep -Eiq 'redis.*(unhealthy|failed to start)|service .*redis.*failed' deploy.log; then
+            category=REDIS_READINESS
+          elif grep -Eiq 'api.*(unhealthy|failed to start)|service .*api.*failed' deploy.log; then
+            category=API_READINESS
+          elif grep -Eiq 'web.*(unhealthy|failed to start)|service .*web.*failed' deploy.log; then
+            category=WEB_READINESS
+          elif grep -Eiq 'worker.*(unhealthy|failed to start)|service .*worker.*failed' deploy.log; then
+            category=WORKER_READINESS
           elif grep -Eiq 'unhealthy|did not become ready|healthcheck|dependency failed to start|service .* failed' deploy.log; then
             category=READINESS
           fi
