@@ -23,5 +23,13 @@ export default defineConfig({
     locale: "en-US",
     timezoneId: "UTC",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(process.env.CI ? { channel: "chrome" } : {}),
+      },
+    },
+  ],
 });

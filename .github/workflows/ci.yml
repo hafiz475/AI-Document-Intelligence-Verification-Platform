@@ -120,9 +120,6 @@ jobs:
       - name: Install browser test packages
         working-directory: apps/web
         run: npm ci
-      - name: Install Chromium
-        working-directory: apps/web
-        run: npx playwright install chromium
       - name: Run E2E, visual, accessibility, and responsive tests
         working-directory: apps/web
         run: npm run test:browser
