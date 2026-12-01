@@ -1,0 +1,10 @@
+*,
+*::before,
+*::after {
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+
+code,
+pre {
+  font-family: "Courier New", Courier, monospace !important;
+}

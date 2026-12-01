@@ -22,7 +22,11 @@ export default defineConfig({
       : "{testDir}/__screenshots__/{platform}/{testFilePath}/{arg}{ext}",
   expect: {
     timeout: 30_000,
-    toHaveScreenshot: { animations: "disabled", maxDiffPixelRatio: 0.02 },
+    toHaveScreenshot: {
+      animations: "disabled",
+      maxDiffPixelRatio: 0.02,
+      stylePath: "./e2e/visual-snapshot.css",
+    },
   },
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173",
