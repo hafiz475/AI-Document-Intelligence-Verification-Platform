@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "staging", "production"] = "development"
     log_level: str = "INFO"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    public_origin: str | None = None
     auth_mode: Literal["disabled", "development", "oidc"] = "development"
     session_secret: SecretStr = SecretStr("development-only-change-me-32-bytes")
     session_cookie_name: str = "assureai_session"

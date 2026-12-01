@@ -47,6 +47,7 @@ services:
       ASSUREAI_ENVIRONMENT: production
       ASSUREAI_LOG_LEVEL: INFO
       ASSUREAI_CORS_ORIGINS: '["${ASSUREAI_PUBLIC_ORIGIN:?set ASSUREAI_PUBLIC_ORIGIN}"]'
+      ASSUREAI_PUBLIC_ORIGIN: ${ASSUREAI_PUBLIC_ORIGIN:?set ASSUREAI_PUBLIC_ORIGIN}
       ASSUREAI_AUTH_MODE: ${ASSUREAI_AUTH_MODE:-development}
       ASSUREAI_SESSION_SECRET: ${ASSUREAI_SESSION_SECRET:?set ASSUREAI_SESSION_SECRET}
       ASSUREAI_SECURE_COOKIES: ${ASSUREAI_SECURE_COOKIES:-false}
@@ -54,6 +55,8 @@ services:
       ASSUREAI_OIDC_AUDIENCE: ${ASSUREAI_OIDC_AUDIENCE:-}
       ASSUREAI_OIDC_JWKS_URL: ${ASSUREAI_OIDC_JWKS_URL:-}
       ASSUREAI_HTTPS_ENABLED: ${ASSUREAI_HTTPS_ENABLED:-false}
+      # Only the fixed private web and TLS gateway addresses may supply forwarded headers.
+      ASSUREAI_FORWARDED_ALLOW_IPS: ${ASSUREAI_FORWARDED_ALLOW_IPS:-172.30.77.10,172.30.77.11}
       ASSUREAI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-assureai}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-assureai}
       ASSUREAI_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       ASSUREAI_STORAGE_PATH: /data/documents
@@ -89,6 +92,9 @@ services:
       timeout: 3s
       retries: 10
     mem_limit: 512m
+    networks:
+      default:
+        ipv4_address: 172.30.77.12
 
   worker:
     build:
@@ -146,8 +152,17 @@ services:
       api:
         condition: service_healthy
     mem_limit: 128m
+    networks:
+      default:
+        ipv4_address: 172.30.77.10
 
 volumes:
   postgres-data:
   redis-data:
   document-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24

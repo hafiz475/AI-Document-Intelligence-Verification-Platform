@@ -442,6 +442,21 @@ export interface ReviewQueue {
   total: number;
   limit: number;
   offset: number;
+  progress: ReviewProgress;
+}
+
+export interface ReviewProgress {
+  total: number;
+  reviewed: number;
+  verified: number;
+  corrected: number;
+  rejected: number;
+  remaining: number;
+}
+
+export interface BulkVerifyResponse {
+  verified_count: number;
+  field_ids: string[];
 }
 
 export interface ProductAuditItem {
@@ -470,4 +485,92 @@ export interface DocumentReport {
   question_count: number;
   supported_answer_count: number;
   insufficient_answer_count: number;
+}
+
+export interface ShareSections {
+  document_metadata: boolean;
+  verified_fields: boolean;
+  corrected_fields: boolean;
+  rejected_fields: boolean;
+  evidence_snippets: boolean;
+  review_history: boolean;
+  rag_answers: boolean;
+  citations: boolean;
+  evaluation_summary: boolean;
+}
+
+export interface ReportShareStatus {
+  id: string;
+  project_id: string;
+  document_id: string;
+  sections: ShareSections;
+  created_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  last_accessed_at: string | null;
+  status: "ACTIVE" | "EXPIRED" | "REVOKED";
+}
+
+export interface ReportShareIndex {
+  items: ReportShareStatus[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ReportShareCreated {
+  share: ReportShareStatus;
+  url: string;
+}
+
+export interface SharedField {
+  id: string;
+  field_name: string;
+  field_type: string;
+  ai_value: ExtractedValue;
+  human_value: ExtractedValue;
+  review_status: ReviewStatus;
+  support_status: SupportStatus;
+  review_reason: string | null;
+  reviewer: string | null;
+  reviewed_at: string | null;
+  evidence: ExtractionEvidence[];
+}
+
+export interface SharedReport {
+  share_id: string;
+  expires_at: string;
+  generated_at: string;
+  document: DocumentRecord | null;
+  extraction: {
+    id: string;
+    status: string;
+    provider: string;
+    model: string;
+    prompt_version: number;
+    latency_ms: number | null;
+    total_tokens: number | null;
+    fields: SharedField[];
+  } | null;
+  rag_answers: Array<{
+    question: string;
+    answer: string;
+    support_status: string;
+    citations: Array<{
+      document_id: string;
+      document_name: string;
+      chunk_id: string;
+      page_number: number | null;
+      quote: string;
+    }>;
+  }> | null;
+  evaluation_summary: Array<{
+    evaluation_type: string;
+    status: string;
+    provider: string;
+    model: string;
+    pass_rate: number | null;
+    completed_at: string | null;
+  }> | null;
+  read_only: true;
 }

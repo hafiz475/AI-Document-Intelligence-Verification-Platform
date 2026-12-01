@@ -162,7 +162,10 @@ it("uses document-scoped semantic search endpoint", async () => {
   await screen.findByText("Score 0.9123");
   expect(fetchMock).toHaveBeenCalledWith(
     expect.stringContaining("/projects/project-1/documents/document-1/search"),
-    expect.objectContaining({ method: "POST" }),
+    expect.objectContaining({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    }),
   );
 });
 

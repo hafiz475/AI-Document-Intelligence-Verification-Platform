@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import type { ReviewQueueItem, ReviewStatus } from "../../api/types";
@@ -8,7 +8,7 @@ import {
   LoadingState,
   StatusBadge,
 } from "../../components/States";
-import { useReviewField, useReviewQueue } from "../hooks";
+import { useBulkVerifyFields, useReviewField, useReviewQueue } from "../hooks";
 
 const PAGE_SIZE = 10;
 const show = (value: unknown) => {
@@ -25,14 +25,62 @@ const show = (value: unknown) => {
 function QueueCard({
   item,
   projectId,
+  selected,
+  onSelectedChange,
 }: {
   item: ReviewQueueItem;
   projectId: string;
+  selected: boolean;
+  onSelectedChange: (selected: boolean) => void;
 }) {
   const review = useReviewField(projectId, item.document_id);
   const [mode, setMode] = useState<"correct" | "reject" | null>(null);
   const [value, setValue] = useState(show(item.field.normalized_value));
   const [reason, setReason] = useState("");
+  const initialValue = show(item.field.normalized_value);
+  const dirty =
+    mode === "reject"
+      ? reason.length > 0
+      : mode === "correct" && (value !== initialValue || reason.length > 0);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const leaveDirty = () =>
+    !dirty || window.confirm("Discard this unsaved review?");
+  const chooseMode = (next: "correct" | "reject") => {
+    if (mode !== next && leaveDirty()) setMode(next);
+  };
+  const handleKeyboard = (event: KeyboardEvent<HTMLElement>) => {
+    if (
+      event.target !== event.currentTarget ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    const key = event.key.toLowerCase();
+    if (key === "v") {
+      event.preventDefault();
+      review.mutate({
+        runId: item.extraction_run_id,
+        fieldId: item.field.id,
+        review: { decision: "VERIFIED" },
+      });
+    } else if (key === "c" || key === "r") {
+      event.preventDefault();
+      chooseMode(key === "c" ? "correct" : "reject");
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const sibling =
+        event.key === "ArrowDown"
+          ? event.currentTarget.nextElementSibling
+          : event.currentTarget.previousElementSibling;
+      if (sibling instanceof HTMLElement) sibling.focus();
+    }
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (mode === "correct")
@@ -49,9 +97,22 @@ function QueueCard({
       });
   };
   return (
-    <article className="review-queue-card">
+    <article
+      className="review-queue-card"
+      onKeyDown={handleKeyboard}
+      tabIndex={0}
+    >
       <header>
         <div>
+          <label className="select-review">
+            <input
+              aria-label={`Select ${item.field.field_name} from ${item.document_name}`}
+              checked={selected}
+              type="checkbox"
+              onChange={(event) => onSelectedChange(event.target.checked)}
+            />
+            Select for bulk verify
+          </label>
           <p className="eyebrow">{item.document_name}</p>
           <h2>{item.field.field_name.replaceAll("_", " ")}</h2>
         </div>
@@ -90,14 +151,20 @@ function QueueCard({
         >
           Verify
         </button>
-        <button className="button secondary" onClick={() => setMode("correct")}>
+        <button
+          className="button secondary"
+          onClick={() => chooseMode("correct")}
+        >
           Correct
         </button>
-        <button className="button danger" onClick={() => setMode("reject")}>
+        <button className="button danger" onClick={() => chooseMode("reject")}>
           Reject
         </button>
         <Link
           to={`/app/projects/${projectId}/documents/${item.document_id}?tab=evidence&field=${item.field.id}`}
+          onClick={(event) => {
+            if (!leaveDirty()) event.preventDefault();
+          }}
         >
           Open evidence
         </Link>
@@ -127,7 +194,13 @@ function QueueCard({
             <button
               className="button secondary"
               type="button"
-              onClick={() => setMode(null)}
+              onClick={() => {
+                if (leaveDirty()) {
+                  setMode(null);
+                  setReason("");
+                  setValue(initialValue);
+                }
+              }}
             >
               Cancel
             </button>
@@ -147,6 +220,8 @@ export function ReviewQueuePage() {
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
   const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const bulkVerify = useBulkVerifyFields(projectId);
   const queue = useReviewQueue(projectId, {
     status,
     fieldName,
@@ -156,6 +231,23 @@ export function ReviewQueuePage() {
     limit: PAGE_SIZE,
     offset,
   });
+  const selectedOnPage =
+    queue.data?.items.filter((item) => selected.has(item.field.id)) ?? [];
+  const runBulkVerify = () => {
+    if (!selectedOnPage.length) return;
+    if (
+      !window.confirm(
+        `Verify ${selectedOnPage.length} selected fields? Evidence and original AI values will be preserved.`,
+      )
+    )
+      return;
+    bulkVerify.mutate(
+      selectedOnPage.map((item) => item.field.id),
+      {
+        onSuccess: () => setSelected(new Set()),
+      },
+    );
+  };
   return (
     <section>
       <div className="page-heading product-heading">
@@ -168,6 +260,50 @@ export function ReviewQueuePage() {
           </p>
         </div>
       </div>
+      {queue.data && (
+        <section
+          className="review-progress"
+          aria-label="Project review progress"
+        >
+          <strong>
+            Reviewed {queue.data.progress.reviewed} /{" "}
+            {queue.data.progress.total}
+          </strong>
+          <span>Verified {queue.data.progress.verified}</span>
+          <span>Corrected {queue.data.progress.corrected}</span>
+          <span>Rejected {queue.data.progress.rejected}</span>
+          <span>Remaining {queue.data.progress.remaining}</span>
+        </section>
+      )}
+      {status === "UNREVIEWED" && queue.data?.items.length ? (
+        <div className="bulk-review-bar">
+          <label>
+            <input
+              checked={selectedOnPage.length === queue.data.items.length}
+              type="checkbox"
+              onChange={(event) =>
+                setSelected(
+                  event.target.checked
+                    ? new Set(queue.data.items.map((item) => item.field.id))
+                    : new Set(),
+                )
+              }
+            />
+            Select this page
+          </label>
+          <button
+            disabled={!selectedOnPage.length || bulkVerify.isPending}
+            onClick={runBulkVerify}
+          >
+            Verify selected ({selectedOnPage.length})
+          </button>
+          <small>
+            Keyboard: focus a card, then V verify · C correct · R reject · ↑/↓
+            navigate
+          </small>
+        </div>
+      ) : null}
+      {bulkVerify.isError && <ErrorState error={bulkVerify.error} />}
       <div className="filter-bar">
         <label>
           Review status
@@ -232,7 +368,20 @@ export function ReviewQueuePage() {
       {queue.isError && <ErrorState error={queue.error} />}
       <div className="review-queue">
         {queue.data?.items.map((item) => (
-          <QueueCard item={item} key={item.field.id} projectId={projectId} />
+          <QueueCard
+            item={item}
+            key={item.field.id}
+            projectId={projectId}
+            selected={selected.has(item.field.id)}
+            onSelectedChange={(checked) =>
+              setSelected((current) => {
+                const next = new Set(current);
+                if (checked) next.add(item.field.id);
+                else next.delete(item.field.id);
+                return next;
+              })
+            }
+          />
         ))}
       </div>
       {queue.data && !queue.data.items.length && (

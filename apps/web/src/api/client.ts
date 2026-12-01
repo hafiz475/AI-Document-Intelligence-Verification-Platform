@@ -4,6 +4,10 @@ const API_BASE_URL =
     "",
   ) ?? "http://localhost:8000";
 
+export function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
 function errorMessage(payload: unknown, fallback: string): string {
   if (
     typeof payload === "object" &&
@@ -91,7 +95,7 @@ export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(apiUrl(path), {
     ...init,
     credentials: "include",
   });

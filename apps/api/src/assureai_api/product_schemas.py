@@ -78,6 +78,25 @@ class ReviewQueueResponse(BaseModel):
     total: int
     limit: int
     offset: int
+    progress: "ReviewProgress"
+
+
+class ReviewProgress(BaseModel):
+    total: int
+    reviewed: int
+    verified: int
+    corrected: int
+    rejected: int
+    remaining: int
+
+
+class BulkVerifyRequest(BaseModel):
+    field_ids: list[str] = Field(min_length=1, max_length=50)
+
+
+class BulkVerifyResponse(BaseModel):
+    verified_count: int
+    field_ids: list[str]
 
 
 class AuditItem(BaseModel):

@@ -1,9 +1,11 @@
 """Product-facing aggregate, queue, report, and bounded index endpoints."""
 
-from datetime import datetime
+import json
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -20,6 +22,8 @@ from assureai_api.models import (
 )
 from assureai_api.product_schemas import (
     AuditIndexResponse,
+    BulkVerifyRequest,
+    BulkVerifyResponse,
     DocumentIndexResponse,
     DocumentReportResponse,
     ProjectOverviewResponse,
@@ -32,6 +36,7 @@ from assureai_api.product_services import (
     list_review_queue,
 )
 from assureai_api.schemas import DocumentResponse, ExtractionRunResponse
+from assureai_api.security import record_audit
 from assureai_api.services import NotFoundError
 
 router = APIRouter(prefix="/api/v1")
@@ -102,6 +107,51 @@ def review_queue(
         )
     except NotFoundError as exc:
         raise _not_found(exc) from exc
+
+
+@router.post(
+    "/projects/{project_id}/review-queue/bulk-verify",
+    response_model=BulkVerifyResponse,
+)
+def bulk_verify_review_fields(
+    project_id: str,
+    payload: BulkVerifyRequest,
+    request: Request,
+    session: DbSession,
+) -> BulkVerifyResponse:
+    requested_ids = list(dict.fromkeys(payload.field_ids))
+    fields = session.scalars(
+        select(ExtractedField)
+        .join(ExtractionRun, ExtractionRun.id == ExtractedField.extraction_run_id)
+        .where(
+            ExtractionRun.project_id == project_id,
+            ExtractedField.id.in_(requested_ids),
+        )
+    ).all()
+    if len(fields) != len(requested_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Field not found.")
+    if any(field.review_status != ReviewStatus.UNREVIEWED for field in fields):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only unreviewed fields can be bulk verified.",
+        )
+    reviewed_at = datetime.now(UTC)
+    for field in fields:
+        field.review_status = ReviewStatus.VERIFIED
+        field.reviewer = request.state.user.display_name or request.state.user.email
+        field.reviewed_at = reviewed_at
+    record_audit(
+        session,
+        project_id=project_id,
+        event_type="review.bulk_verified",
+        actor_user_id=request.state.user.id,
+        request_id=request.state.request_id,
+        trace_id=request.state.trace_id,
+        target_type="extracted_fields",
+        metadata={"field_ids": requested_ids, "count": len(requested_ids)},
+    )
+    session.commit()
+    return BulkVerifyResponse(verified_count=len(requested_ids), field_ids=requested_ids)
 
 
 @router.get("/projects/{project_id}/audit-events", response_model=AuditIndexResponse)
@@ -195,4 +245,33 @@ def document_report(
         question_count=question_count,
         supported_answer_count=supported,
         insufficient_answer_count=insufficient,
+    )
+
+
+@router.get("/projects/{project_id}/documents/{document_id}/report/export.json")
+def export_document_report(
+    project_id: str,
+    document_id: str,
+    request: Request,
+    session: DbSession,
+) -> Response:
+    report = document_report(project_id, document_id, session)
+    record_audit(
+        session,
+        project_id=project_id,
+        document_id=document_id,
+        event_type="report.exported",
+        actor_user_id=request.state.user.id,
+        request_id=request.state.request_id,
+        trace_id=request.state.trace_id,
+        target_type="document",
+        target_id=document_id,
+        metadata={"format": "json", "shared": False},
+    )
+    session.commit()
+    payload = json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2)
+    return Response(
+        payload,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="assureai-report.json"'},
     )

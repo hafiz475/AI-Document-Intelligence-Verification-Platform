@@ -3,12 +3,14 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthGate } from "./features/auth/AuthGate";
 import { DocumentDetailPage } from "./features/documents/DocumentDetailPage";
 import { DocumentReportPage } from "./features/documents/DocumentReportPage";
+import { SharedReportPage } from "./features/documents/SharedReportPage";
 import { EvaluationsPage } from "./features/evaluations/EvaluationsPage";
 import { LandingPage } from "./features/landing/LandingPage";
 import { AskPage } from "./features/projects/AskPage";
 import { AuditPage } from "./features/projects/AuditPage";
 import { CreateProjectPage } from "./features/projects/CreateProjectPage";
 import { DocumentsPage } from "./features/projects/DocumentsPage";
+import { DocumentComparisonPage } from "./features/projects/DocumentComparisonPage";
 import { OverviewPage } from "./features/projects/OverviewPage";
 import { ProjectListPage } from "./features/projects/ProjectListPage";
 import { ReviewQueuePage } from "./features/projects/ReviewQueuePage";
@@ -28,6 +30,7 @@ export function App() {
   return (
     <Routes>
       <Route element={<LandingPage />} path="/" />
+      <Route element={<SharedReportPage />} path="/share/report/:token" />
       <Route element={<AuthenticatedFrame />} path="/app">
         <Route element={<ProjectListPage />} index />
         <Route element={<CreateProjectPage />} path="projects/new" />
@@ -35,6 +38,7 @@ export function App() {
           <Route element={<Navigate replace to="overview" />} index />
           <Route element={<OverviewPage />} path="overview" />
           <Route element={<DocumentsPage />} path="documents" />
+          <Route element={<DocumentComparisonPage />} path="compare" />
           <Route
             element={<DocumentReportPage />}
             path="documents/:documentId/report"

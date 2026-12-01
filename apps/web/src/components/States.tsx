@@ -1,8 +1,11 @@
+import { ApiError } from "../api/client";
+
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
-    <p className="state-card" role="status">
-      {label}
-    </p>
+    <div className="state-card loading-state" role="status">
+      <span className="skeleton-line" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
   );
 }
 
@@ -22,6 +25,23 @@ export function ErrorState({ error }: { error: unknown }) {
           Recommended next step: verify access and input, then retry. Contact an
           operator with the request ID if the failure persists.
         </p>
+        <div className="error-actions">
+          <button
+            className="button secondary"
+            onClick={() =>
+              void navigator.clipboard.writeText(
+                `AssureAI ${error.category}; request=${error.requestId ?? "unavailable"}; time=${error.timestamp}; status=${error.status}`,
+              )
+            }
+          >
+            Copy diagnostics
+          </button>
+          {error.status === 401 && (
+            <a className="button" href="/app">
+              Re-login
+            </a>
+          )}
+        </div>
       </div>
     );
   }
@@ -52,4 +72,3 @@ export function StatusBadge({ status }: { status: string }) {
     <span className={`status status-${status.toLowerCase()}`}>{status}</span>
   );
 }
-import { ApiError } from "../api/client";

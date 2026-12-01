@@ -58,6 +58,12 @@ jobs:
           alembic upgrade head
         env:
           ASSUREAI_DATABASE_URL: sqlite:///./productization-upgrade-check.db
+      - name: Validate Productization Phase 1 to Phase 2 upgrade migration
+        run: |
+          alembic upgrade 20261127_p001
+          alembic upgrade head
+        env:
+          ASSUREAI_DATABASE_URL: sqlite:///./phase2-upgrade-check.db
       - name: Validate PostgreSQL pgvector migration
         run: alembic upgrade head
         env:
@@ -93,6 +99,47 @@ jobs:
           --env-file .env.production.example
           -f docker-compose.prod.yml
           config --quiet
+      - run: >-
+          docker compose
+          --env-file .env.production.example
+          -f docker-compose.prod.yml
+          -f docker-compose.https.yml
+          config --quiet
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.13.0"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Start deterministic product stack
+        run: ASSUREAI_AI_PROVIDER=development ASSUREAI_EMBEDDING_PROVIDER=development docker compose up -d --build
+      - name: Install browser test dependencies
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run E2E, visual, accessibility, and responsive tests
+        working-directory: apps/web
+        run: npm run test:browser
+      - name: Upload browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - if: always()
+        run: docker compose down -v
 
   security:
     runs-on: ubuntu-latest

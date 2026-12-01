@@ -37,6 +37,7 @@ export function semanticSearch(
     : "/api/v1/projects/" + projectId + "/search";
   return apiRequest<SemanticSearchResponse>(path, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query, top_k: topK }),
   });
 }

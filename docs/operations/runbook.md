@@ -30,3 +30,22 @@ Stop the web/API first to reject new work, allow workers to finish within their 
 limit, then stop workers. API shutdown closes Redis, database, storage, secret, and
 telemetry clients. After restart, inspect PROCESSING rows whose jobs are absent and
 follow the safe retry rules above.
+
+## Shares and report exports
+
+- Revoke a suspected share from the authenticated report screen. Confirm later requests
+  return the same safe unavailable response as invalid/expired links.
+- Correlate `report.share_created`, `report.share_accessed`,
+  `report.share_revoked`, and `report.exported` by share/document/request identifiers.
+  Raw tokens must never appear in logs or audit metadata.
+- JSON export is deterministic and project/share scoped. PDF export uses the browser's
+  Print/Save-as-PDF path; verify the print preview before distribution.
+- Bulk verify accepts at most 50 unreviewed fields and commits atomically. A conflict
+  means at least one field was already reviewed; refresh instead of retrying blindly.
+
+## TLS operations
+
+Follow `docs/deployment/https-domain.md`. Schedule `certbot-renew` at least daily and
+reload the gateway after a successful renewal. Alert before certificate expiry. Do not
+turn on `ASSUREAI_SECURE_COOKIES`, HSTS, or the HTTPS origin until the certificate and
+redirect acceptance checks pass together; do not leave them off after promotion.

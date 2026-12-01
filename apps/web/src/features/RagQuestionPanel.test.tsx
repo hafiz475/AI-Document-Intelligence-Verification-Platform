@@ -117,6 +117,7 @@ it("submits a question and shows the queued loading state", async () => {
     expect.stringContaining("/projects/project-1/questions"),
     expect.objectContaining({
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         question: "What abnormal condition was detected?",
         top_k: 5,
@@ -157,7 +158,7 @@ it("renders a supported answer, multiple citations, and retrieved sources", asyn
     screen.getAllByRole("link", { name: "Open exact source evidence" })[0],
   ).toHaveAttribute(
     "href",
-    "/app/projects/project-1/documents/document-1?tab=chunks#chunk-chunk-1",
+    "/app/projects/project-1/documents/document-1?tab=evidence&chunk=chunk-1&page=3",
   );
   fireEvent.click(screen.getByText("Inspect all retrieved sources"));
   expect(

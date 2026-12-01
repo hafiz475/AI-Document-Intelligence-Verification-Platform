@@ -6,6 +6,9 @@ import {
   StatusBadge,
 } from "../../components/States";
 import { useDocumentReport } from "../hooks";
+import { useProject } from "../hooks";
+import { authenticatedReportExportUrl } from "../../api/shares";
+import { ShareManagement } from "./ShareManagement";
 const show = (value: unknown) => {
   if (value === null || value === undefined) return "Not found";
   if (
@@ -19,6 +22,7 @@ const show = (value: unknown) => {
 export function DocumentReportPage() {
   const { projectId = "", documentId = "" } = useParams();
   const report = useDocumentReport(projectId, documentId);
+  const project = useProject(projectId);
   if (report.isLoading)
     return <LoadingState label="Preparing authenticated review report…" />;
   if (report.isError) return <ErrorState error={report.error} />;
@@ -47,7 +51,13 @@ export function DocumentReportPage() {
           >
             Back to workspace
           </Link>
-          <button onClick={() => window.print()}>Print report</button>
+          <a
+            className="button secondary"
+            href={authenticatedReportExportUrl(projectId, documentId)}
+          >
+            Download JSON
+          </a>
+          <button onClick={() => window.print()}>Print / Save as PDF</button>
         </div>
       </header>
       <dl className="metadata-grid">
@@ -110,6 +120,15 @@ export function DocumentReportPage() {
                     <b>Reason:</b> {field.review_reason}
                   </p>
                 )}
+                <p className="trust-label">
+                  {field.review_status === "CORRECTED"
+                    ? "Human-corrected value."
+                    : field.review_status === "VERIFIED"
+                      ? "AI-generated value, human-verified."
+                      : field.review_status === "REJECTED"
+                        ? "AI-generated value, human-rejected."
+                        : "AI-generated value, awaiting human review."}
+                </p>
                 {field.evidence.map((e) => (
                   <blockquote key={e.id}>
                     {e.page_number ? `Page ${e.page_number}: ` : ""}
@@ -134,6 +153,13 @@ export function DocumentReportPage() {
           {report.data.insufficient_answer_count} insufficient-evidence answers
         </p>
       </section>
+      <ShareManagement
+        canManage={Boolean(
+          project.data && project.data.current_role !== "VIEWER",
+        )}
+        documentId={documentId}
+        projectId={projectId}
+      />
     </article>
   );
 }

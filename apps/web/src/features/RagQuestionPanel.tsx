@@ -86,7 +86,7 @@ function AnswerView({
                   </summary>
                   <blockquote>{citation.quote}</blockquote>
                   <Link
-                    to={`/app/projects/${projectId}/documents/${citation.document_id}?tab=chunks#chunk-${citation.chunk_id}`}
+                    to={`/app/projects/${projectId}/documents/${citation.document_id}?tab=evidence&chunk=${encodeURIComponent(citation.chunk_id)}${citation.page_number ? `&page=${citation.page_number}` : ""}`}
                   >
                     Open exact source evidence
                   </Link>

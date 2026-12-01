@@ -1,4 +1,4 @@
-# AssureAI five-minute demo
+# AssureAI extended product demo (7–10 minutes)
 
 This deterministic scenario uses synthetic data and the offline development providers.
 It does not require paid AI credentials or represent real OpenAI execution.
@@ -28,8 +28,14 @@ It does not require paid AI credentials or represent real OpenAI execution.
    absence of accepted citations.
 8. Open **Evaluations**. Show Extraction, Retrieval, and RAG quality, then compare two
    compatible completed runs and explain the measured PASS/WARNING/REGRESSION reason.
-9. Open **Review report** and **Audit**. Finish on **Overview** with persisted usage and
-   recent activity.
+9. Open **Compare**, select the pump report and a second synthetic document, and explain
+   exact SAME/CHANGED/MISSING statuses without claiming semantic analysis.
+10. Open **Review report**. Print/Save as PDF and download JSON; point out distinct
+    AI-generated, verified, corrected, and rejected states.
+11. Create a conservative one-day secure link. Copy the one-time URL, open it in a
+    private browser, and show the read-only boundary. Revoke it and show the same safe
+    unavailable page used for invalid/expired links.
+12. Open **Audit**, then finish on **Overview** with persisted usage and recent activity.
 
 ## Trust points
 
@@ -37,3 +43,6 @@ It does not require paid AI credentials or represent real OpenAI execution.
 - Human correction never overwrites the original AI output.
 - Unknown tokens or latency remain **Unknown**; the UI does not invent metrics.
 - VIEWER membership is read-only, and reports remain authenticated and project-scoped.
+- The Demo badge means synthetic data and deterministic development providers; it is not
+  a claim of real OpenAI execution.
+- PDF evidence uses validated page/quote context. Coordinate boxes are not claimed.

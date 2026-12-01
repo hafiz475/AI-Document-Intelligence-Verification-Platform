@@ -30,6 +30,7 @@ from assureai_api.product_schemas import (
     OverviewMetrics,
     ProjectOverviewResponse,
     ProviderUsage,
+    ReviewProgress,
     ReviewQueueItem,
     ReviewQueueResponse,
     UsageSummary,
@@ -317,6 +318,18 @@ def list_review_queue(
         .limit(limit)
         .offset(offset)
     ).all()
+    progress_rows = session.execute(
+        select(ExtractedField.review_status, func.count(ExtractedField.id))
+        .join(ExtractionRun, ExtractionRun.id == ExtractedField.extraction_run_id)
+        .where(ExtractionRun.project_id == project_id)
+        .group_by(ExtractedField.review_status)
+    ).all()
+    progress_counts = {review_status: int(count) for review_status, count in progress_rows}
+    verified = progress_counts.get(ReviewStatus.VERIFIED, 0)
+    corrected = progress_counts.get(ReviewStatus.CORRECTED, 0)
+    rejected = progress_counts.get(ReviewStatus.REJECTED, 0)
+    remaining = progress_counts.get(ReviewStatus.UNREVIEWED, 0)
+    reviewed = verified + corrected + rejected
     return ReviewQueueResponse(
         items=[
             ReviewQueueItem(
@@ -332,6 +345,14 @@ def list_review_queue(
         total=total,
         limit=limit,
         offset=offset,
+        progress=ReviewProgress(
+            total=reviewed + remaining,
+            reviewed=reviewed,
+            verified=verified,
+            corrected=corrected,
+            rejected=rejected,
+            remaining=remaining,
+        ),
     )
 
 

@@ -48,6 +48,7 @@ from assureai_api.security import (
     upsert_user,
 )
 from assureai_api.security_routes import router as security_router
+from assureai_api.share_routes import router as share_router
 from assureai_api.storage import create_document_storage
 
 logger = logging.getLogger(__name__)
@@ -209,8 +210,16 @@ def create_app(
                 "/api/v1/auth/development/login",
                 "/api/v1/auth/logout",
             }
+            is_public_share = request.method in {"GET", "HEAD"} and path.startswith(
+                "/api/v1/share/report/"
+            )
             user = None
-            if is_api and request.method != "OPTIONS" and not is_public_auth:
+            if (
+                is_api
+                and request.method != "OPTIONS"
+                and not is_public_auth
+                and not is_public_share
+            ):
                 if resolved_settings.auth_mode == "disabled":
                     identity = Identity("development-disabled-auth", None, "Development User")
                 else:
@@ -227,7 +236,11 @@ def create_app(
                 request.state.user = user
                 request.state.project_id = project_id_from_path(path)
 
-            limited = request.method not in {"GET", "HEAD", "OPTIONS"} or path.endswith("/search")
+            limited = (
+                request.method not in {"GET", "HEAD", "OPTIONS"}
+                or path.endswith("/search")
+                or is_public_share
+            )
             if limited:
                 actor = (
                     user.id
@@ -239,7 +252,8 @@ def create_app(
                 project_scope = project_id_from_path(path) or "global"
                 application.state.rate_limiter.check(f"{actor}:{project_scope}:{path}")
 
-            with operation_span("http.request", method=request.method, path=request.url.path):
+            observed_path = "/api/v1/share/report/{token}" if is_public_share else request.url.path
+            with operation_span("http.request", method=request.method, path=observed_path):
                 request.state.trace_id = trace_id()
                 response = await call_next(request)
             project_id = project_id_from_path(request.url.path)
@@ -343,6 +357,7 @@ def create_app(
     application.include_router(evaluation_router)
     application.include_router(security_router)
     application.include_router(product_router)
+    application.include_router(share_router)
     return application
 
 

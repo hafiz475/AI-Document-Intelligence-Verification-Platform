@@ -1,5 +1,29 @@
 # AssureAI architecture
 
+## Productization Phase 2 boundary
+
+`ReportShare` is the only new productization persistence aggregate. It stores project
+and document scope, creator, expiry/revocation/access timestamps, an allowlisted section
+policy, and a SHA-256 token hash—never the plaintext token. Authenticated management
+routes remain behind project RBAC. The public GET surface resolves the hash, applies
+expiry/revocation, builds a safe read model, and exposes neither navigation nor mutation.
+
+Browser Print/Save-as-PDF renders escaped React text; JSON exports serialize Pydantic
+read models. Neither path accepts HTML templates or arbitrary URLs. Share access,
+creation, revocation, exports, and bulk verification are audited without raw tokens or
+document contents.
+
+Evidence navigation uses document, field, evidence, chunk, and page query state. PDF
+pages and exact quotes remain authoritative; no bounding coordinates are persisted
+because the current extraction libraries do not return a reliable source geometry.
+Document comparison is an exact comparison over normalized or human-corrected values,
+not a semantic-difference engine.
+
+The optional TLS gateway terminates HTTPS before the API/web containers. Only two fixed
+private proxy IPs may supply forwarded headers. HTTP deployments remain available for
+the existing demo, while the TLS overlay requires real DNS and a Let's Encrypt
+certificate before startup.
+
 ## Productization Phase 1 boundary
 
 OIDC/development sessions resolve to `User`; `ProjectMembership` applies OWNER, EDITOR,

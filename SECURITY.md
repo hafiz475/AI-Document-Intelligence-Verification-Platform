@@ -18,6 +18,27 @@ in a public issue.
   returned as public URLs. Azure Blob and Key Vault adapters use managed identity.
 - Audit metadata excludes secrets, authorization headers, cookies, and document text.
   Metrics require a configured token and are disabled from public discovery otherwise.
+- Report-share tokens use 32 random URL-safe bytes. Only SHA-256 hashes are stored;
+  invalid, expired, and revoked tokens return the same safe not-found response. Public
+  share access is GET/HEAD-only, rate limited, read-only, section allowlisted, and does
+  not expose raw private storage paths, credentials, project navigation, or mutations.
+- Report content is serialized from typed read models and rendered by React escaping.
+  Export does not fetch remote URLs or execute document HTML. Share creation/revocation,
+  access, export, and bulk review are audited without the raw token.
+- The optional HTTPS proxy trusts forwarded headers only from fixed private Compose
+  addresses. HSTS and secure cookies are enabled only with a verified HTTPS deployment.
+
+## Share-link response
+
+Treat a leaked share URL as a bearer secret: revoke it immediately, review
+`report.share_accessed` events, and create a replacement only if needed. Token hashes
+cannot reconstruct URLs. Database compromise still permits offline guessing attempts,
+which is why tokens carry 256 bits of randomness and expiry is mandatory.
+
+Shared reports can contain intentionally selected document content. Operators remain
+responsible for choosing conservative sections and recipients; a valid bearer URL is
+not identity-bound. Formal WCAG certification and coordinate-level PDF highlighting are
+not claimed.
 
 ## Demo limitations
 

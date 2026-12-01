@@ -60,6 +60,14 @@ class MembershipRoleUpdate(BaseModel):
     role: ProjectRole
 
 
+class RuntimeConfigResponse(BaseModel):
+    environment: str
+    demo_mode: bool
+    ai_provider: str
+    embedding_provider: str
+    data_notice: str
+
+
 def _membership_response(membership: ProjectMembership) -> MembershipResponse:
     return MembershipResponse(
         project_id=membership.project_id,
@@ -129,6 +137,25 @@ def logout(request: Request, response: Response, session: DbSession) -> None:
 @router.get("/auth/me", response_model=UserResponse)
 def current_user(request: Request) -> UserResponse:
     return UserResponse.model_validate(request.state.user)
+
+
+@router.get("/runtime/config", response_model=RuntimeConfigResponse)
+def runtime_config(request: Request) -> RuntimeConfigResponse:
+    settings = request.app.state.settings
+    demo_mode = (
+        settings.ai_provider == "development" or settings.embedding_provider == "development"
+    )
+    return RuntimeConfigResponse(
+        environment=settings.environment,
+        demo_mode=demo_mode,
+        ai_provider=settings.ai_provider,
+        embedding_provider=settings.embedding_provider,
+        data_notice=(
+            "Synthetic data and deterministic development providers"
+            if demo_mode
+            else "Configured production providers"
+        ),
+    )
 
 
 @router.get("/projects/{project_id}/members", response_model=list[MembershipResponse])

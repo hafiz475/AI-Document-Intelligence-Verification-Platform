@@ -3,12 +3,12 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from assureai_api.ai_providers import DevelopmentAIProvider
 from assureai_api.extraction_services import process_extraction_run
-from assureai_api.models import Document, DocumentStatus
+from assureai_api.models import AuditEvent, Document, DocumentStatus
 from assureai_api.services import process_document
 from assureai_api.storage import LocalDocumentStorage
 
@@ -120,11 +120,70 @@ def test_mixed_overview_review_queue_and_report_use_authoritative_records(
     assert queue["total"] == 1
     assert queue["items"][0]["field"]["normalized_value"] == "P-204"
     assert queue["items"][0]["field"]["evidence"][0]["page_number"] is None
+    assert queue["progress"] == {
+        "total": 12,
+        "reviewed": 1,
+        "verified": 1,
+        "corrected": 0,
+        "rejected": 0,
+        "remaining": 11,
+    }
 
     report = client.get(f"/api/v1/projects/{project_id}/documents/{document_id}/report")
     assert report.status_code == 200
     assert report.json()["latest_extraction"]["id"] == run_id
     assert report.json()["latest_extraction"]["fields"][0]["evidence"] is not None
+
+
+def test_bulk_verify_is_safe_project_scoped_and_audited(
+    client: TestClient, project_id: str, engine: Engine, tmp_path: Path
+) -> None:
+    document_id = ready_document(client, project_id, engine, tmp_path)
+    run_id = completed_extraction(client, project_id, document_id, engine)
+    run = client.get(
+        f"/api/v1/projects/{project_id}/documents/{document_id}/extractions/{run_id}"
+    ).json()
+    field_ids = [item["id"] for item in run["fields"][:2]]
+    response = client.post(
+        f"/api/v1/projects/{project_id}/review-queue/bulk-verify",
+        json={"field_ids": field_ids},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"verified_count": 2, "field_ids": field_ids}
+    repeated = client.post(
+        f"/api/v1/projects/{project_id}/review-queue/bulk-verify",
+        json={"field_ids": field_ids},
+    )
+    assert repeated.status_code == 409
+    with Session(engine) as session:
+        event = session.scalar(
+            select(AuditEvent).where(AuditEvent.event_type == "review.bulk_verified")
+        )
+        assert event is not None
+        assert event.event_metadata == {"field_ids": field_ids, "count": 2}
+
+
+def test_authenticated_json_export_respects_scope_and_is_audited(
+    client: TestClient, project_id: str, engine: Engine, tmp_path: Path
+) -> None:
+    document_id = ready_document(client, project_id, engine, tmp_path)
+    completed_extraction(client, project_id, document_id, engine)
+    response = client.get(
+        f"/api/v1/projects/{project_id}/documents/{document_id}/report/export.json"
+    )
+    assert response.status_code == 200
+    assert response.headers["content-disposition"].endswith('assureai-report.json"')
+    assert response.json()["document"]["id"] == document_id
+    assert "storage_key" not in response.text
+    with Session(engine) as session:
+        event = session.scalar(
+            select(AuditEvent).where(
+                AuditEvent.event_type == "report.exported",
+                AuditEvent.document_id == document_id,
+            )
+        )
+        assert event is not None
+        assert event.event_metadata == {"format": "json", "shared": False}
 
 
 def test_audit_index_is_bounded_and_filterable(

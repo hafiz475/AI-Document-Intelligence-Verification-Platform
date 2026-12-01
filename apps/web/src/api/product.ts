@@ -5,6 +5,7 @@ import type {
   DocumentReport,
   ProjectOverview,
   ReviewQueue,
+  BulkVerifyResponse,
   ReviewStatus,
 } from "./types";
 
@@ -72,6 +73,17 @@ export function getReviewQueue(
       limit: filters.limit ?? 25,
       offset: filters.offset ?? 0,
     })}`,
+  );
+}
+
+export function bulkVerifyFields(projectId: string, fieldIds: string[]) {
+  return apiRequest<BulkVerifyResponse>(
+    `/api/v1/projects/${projectId}/review-queue/bulk-verify`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ field_ids: fieldIds }),
+    },
   );
 }
 

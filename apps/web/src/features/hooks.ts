@@ -39,12 +39,20 @@ import {
   getDocumentReport,
   getProjectOverview,
   getReviewQueue,
+  bulkVerifyFields,
 } from "../api/product";
 import type {
   AuditFilters,
   DocumentFilters,
   ReviewFilters,
 } from "../api/product";
+import {
+  createReportShare,
+  getSharedReport,
+  listReportShares,
+  revokeReportShare,
+} from "../api/shares";
+import type { ShareSections } from "../api/types";
 
 export function useProjects() {
   return useQuery({ queryKey: ["projects"], queryFn: getProjects });
@@ -382,6 +390,24 @@ export function useReviewQueue(projectId: string, filters: ReviewFilters) {
   });
 }
 
+export function useBulkVerifyFields(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (fieldIds: string[]) => bulkVerifyFields(projectId, fieldIds),
+    onSuccess: () => {
+      void client.invalidateQueries({
+        queryKey: ["projects", projectId, "review-queue"],
+      });
+      void client.invalidateQueries({
+        queryKey: ["projects", projectId, "overview"],
+      });
+      void client.invalidateQueries({
+        queryKey: ["projects", projectId, "audit-events"],
+      });
+    },
+  });
+}
+
 export function useAuditIndex(projectId: string, filters: AuditFilters) {
   return useQuery({
     queryKey: ["projects", projectId, "audit-events", filters],
@@ -389,9 +415,71 @@ export function useAuditIndex(projectId: string, filters: AuditFilters) {
   });
 }
 
-export function useDocumentReport(projectId: string, documentId: string) {
+export function useDocumentReport(
+  projectId: string,
+  documentId: string,
+  enabled = true,
+) {
   return useQuery({
     queryKey: ["projects", projectId, "documents", documentId, "report"],
     queryFn: () => getDocumentReport(projectId, documentId),
+    enabled: enabled && Boolean(projectId && documentId),
+  });
+}
+
+export function useReportShares(projectId: string, documentId: string) {
+  return useQuery({
+    queryKey: ["projects", projectId, "documents", documentId, "report-shares"],
+    queryFn: () => listReportShares(projectId, documentId),
+  });
+}
+
+export function useCreateReportShare(projectId: string, documentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      expiresInDays,
+      sections,
+    }: {
+      expiresInDays: 1 | 7 | 30;
+      sections: ShareSections;
+    }) => createReportShare(projectId, documentId, expiresInDays, sections),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: [
+          "projects",
+          projectId,
+          "documents",
+          documentId,
+          "report-shares",
+        ],
+      }),
+  });
+}
+
+export function useRevokeReportShare(projectId: string, documentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (shareId: string) =>
+      revokeReportShare(projectId, documentId, shareId),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: [
+          "projects",
+          projectId,
+          "documents",
+          documentId,
+          "report-shares",
+        ],
+      }),
+  });
+}
+
+export function useSharedReport(token: string) {
+  return useQuery({
+    queryKey: ["shared-report", token],
+    queryFn: () => getSharedReport(token),
+    retry: false,
+    enabled: Boolean(token),
   });
 }

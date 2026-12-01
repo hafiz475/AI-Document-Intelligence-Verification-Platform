@@ -138,6 +138,44 @@ it("does not invent a page number for TXT evidence", () => {
   expect(screen.queryByText(/^Page /)).not.toBeInTheDocument();
 });
 
+it("labels the validated PDF fallback without claiming coordinate boxes", () => {
+  vi.mocked(useExtractions).mockReturnValue({
+    data: [run],
+    isLoading: false,
+    isError: false,
+  } as never);
+  vi.mocked(useDocumentChunks).mockReturnValue({
+    data: chunks,
+    isLoading: false,
+    isError: false,
+  } as never);
+  vi.mocked(useReviewField).mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+  } as never);
+  render(
+    <MemoryRouter
+      initialEntries={[
+        "/?tab=evidence&field=field-1&evidence=evidence-1&chunk=chunk-1",
+      ]}
+    >
+      <EvidenceReview
+        canEdit
+        documentId="document-1"
+        mimeType="application/pdf"
+        projectId="project-1"
+      />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getByText(/Coordinate-level boxes are unavailable/),
+  ).toBeInTheDocument();
+  expect(screen.getByText("vibration measured 8.4 mm/s RMS").tagName).toBe(
+    "MARK",
+  );
+});
+
 it("does not render evidence from a different document chunk", () => {
   arrange({
     ...chunks,

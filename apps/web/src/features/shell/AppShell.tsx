@@ -1,11 +1,14 @@
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 
 import { ErrorState, LoadingState } from "../../components/States";
+import { apiRequest } from "../../api/client";
 import { useProject } from "../hooks";
 
 const navItems = [
   ["Overview", "overview"],
   ["Documents", "documents"],
+  ["Compare", "compare"],
   ["Search", "search"],
   ["Ask AssureAI", "ask"],
   ["Evaluations", "evaluations"],
@@ -15,6 +18,13 @@ const navItems = [
 ];
 
 export function AppFrame() {
+  const runtime = useQuery({
+    queryKey: ["runtime-config"],
+    queryFn: () =>
+      apiRequest<{ demo_mode: boolean; data_notice: string }>(
+        "/api/v1/runtime/config",
+      ),
+  });
   return (
     <div className="app-shell product-shell">
       <header className="topbar product-topbar">
@@ -22,6 +32,11 @@ export function AppFrame() {
           <Link className="brand" to="/app">
             <span aria-hidden="true">A</span>AssureAI
           </Link>
+          {runtime.data?.demo_mode && (
+            <span className="demo-badge" title={runtime.data.data_notice}>
+              Demo · synthetic data · development providers
+            </span>
+          )}
           <div className="topbar-links">
             <Link to="/">Product</Link>
             <Link to="/app">Projects</Link>

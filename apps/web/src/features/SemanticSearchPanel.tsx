@@ -90,11 +90,12 @@ export function SemanticSearchPanel({
                       projectId +
                       "/documents/" +
                       result.document_id +
-                      "?tab=chunks#chunk-" +
-                      result.chunk_id
+                      "?tab=evidence&chunk=" +
+                      encodeURIComponent(result.chunk_id) +
+                      (result.page_number ? "&page=" + result.page_number : "")
                     }
                   >
-                    Open source chunk
+                    Open source evidence
                   </Link>
                 </li>
               ))}

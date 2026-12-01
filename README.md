@@ -339,6 +339,28 @@ project metadata and uploaded documents.
 For the complete Azure Portal and VM procedure used by the live showcase, see the
 [Azure single-VM demo deployment guide](docs/deployment/azure-vm-demo.md).
 
+## Productization Phase 2
+
+Phase 2 adds expiring, revocable, read-only report shares; authenticated and shared
+JSON export plus browser Print/Save-as-PDF; deterministic document comparison; review
+progress, keyboard actions, safe bulk verification, and unsaved-review warnings;
+persistent evidence deep links; explicit demo labelling; recoverable error diagnostics;
+and Playwright E2E, screenshot, axe, and responsive checks.
+
+Share tokens are cryptographically random and only their SHA-256 hashes are persisted.
+The plaintext URL is returned once at creation. Public report responses are assembled
+from an allowlisted section configuration and never expose storage keys or mutation
+operations. See [secure sharing and exports](docs/sharing-and-exports.md).
+
+PDF evidence remains page/quote/chunk grounded. The current parser does not provide
+reliable bounding boxes, so the product deliberately does not infer or claim coordinate
+highlights. TXT, DOCX, and PDF use the same validated surrounding-context fallback.
+
+Custom-domain TLS is prepared through the optional Compose Nginx/Certbot overlay. It is
+not enabled by default and must not be described as live until DNS, certificate,
+redirect, HSTS, secure-cookie, CORS, and authentication checks pass. See the
+[HTTPS/domain guide](docs/deployment/https-domain.md) and [testing guide](docs/testing.md).
+
 ## Security and limitations
 
 Files are checked using bounded reads, allowed extensions, declared types, signatures or

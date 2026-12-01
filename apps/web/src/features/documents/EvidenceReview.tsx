@@ -54,9 +54,20 @@ export function EvidenceReview({
   const [params, setParams] = useSearchParams();
   const latest = runs.data?.[0];
   const requested = params.get("field");
+  const requestedEvidence = params.get("evidence");
+  const requestedChunk = params.get("chunk");
   const selected = useMemo(
-    () => latest?.fields.find((f) => f.id === requested) ?? latest?.fields[0],
-    [latest, requested],
+    () =>
+      latest?.fields.find((field) => field.id === requested) ??
+      latest?.fields.find((field) =>
+        field.evidence.some(
+          (evidence) =>
+            evidence.id === requestedEvidence ||
+            evidence.document_chunk_id === requestedChunk,
+        ),
+      ) ??
+      latest?.fields[0],
+    [latest, requested, requestedChunk, requestedEvidence],
   );
   useEffect(() => {
     if (selected && requested !== selected.id)
@@ -65,11 +76,18 @@ export function EvidenceReview({
           const next = new URLSearchParams(current);
           next.set("tab", "evidence");
           next.set("field", selected.id);
+          const evidence = selected.evidence[0];
+          if (evidence && !requestedEvidence && !requestedChunk) {
+            next.set("evidence", evidence.id);
+            next.set("chunk", evidence.document_chunk_id);
+            if (evidence.page_number)
+              next.set("page", String(evidence.page_number));
+          }
           return next;
         },
         { replace: true },
       );
-  }, [requested, selected, setParams]);
+  }, [requested, requestedChunk, requestedEvidence, selected, setParams]);
   if (runs.isLoading || chunks.isLoading)
     return <LoadingState label="Loading validated evidence…" />;
   if (runs.isError) return <ErrorState error={runs.error} />;
@@ -81,10 +99,21 @@ export function EvidenceReview({
         detail="Run structured extraction to begin side-by-side evidence review."
       />
     );
-  const evidence = selected?.evidence[0];
-  const source = chunks.data?.items.find(
-    (chunk) => chunk.id === evidence?.document_chunk_id,
-  );
+  const evidence =
+    selected?.evidence.find(
+      (item) =>
+        item.id === requestedEvidence ||
+        item.document_chunk_id === requestedChunk,
+    ) ?? selected?.evidence[0];
+  const source =
+    chunks.data?.items.find((chunk) => chunk.id === requestedChunk) ??
+    chunks.data?.items.find(
+      (chunk) => chunk.id === evidence?.document_chunk_id,
+    );
+  const linkedQuote =
+    evidence && evidence.document_chunk_id === source?.id
+      ? evidence.quote
+      : null;
   const isPdf = mimeType === "application/pdf";
   return (
     <section
@@ -101,7 +130,19 @@ export function EvidenceReview({
             aria-pressed={selected?.id === field.id}
             className="field-selector"
             key={field.id}
-            onClick={() => setParams({ tab: "evidence", field: field.id })}
+            onClick={() => {
+              const linked = field.evidence[0];
+              const next: Record<string, string> = {
+                tab: "evidence",
+                field: field.id,
+              };
+              if (linked) {
+                next.evidence = linked.id;
+                next.chunk = linked.document_chunk_id;
+                if (linked.page_number) next.page = String(linked.page_number);
+              }
+              setParams(next);
+            }}
           >
             <span>
               <strong>{field.field_name.replaceAll("_", " ")}</strong>
@@ -132,10 +173,7 @@ export function EvidenceReview({
             <p className="source-label">
               {source.section ?? `Chunk ${source.chunk_index + 1}`}
             </p>
-            <Highlight
-              content={source.content}
-              quote={evidence?.quote ?? null}
-            />
+            <Highlight content={source.content} quote={linkedQuote} />
           </article>
         ) : (
           <div className="state-card">
@@ -145,12 +183,25 @@ export function EvidenceReview({
             </p>
           </div>
         )}
+        {isPdf && (
+          <p className="notice">
+            PDF evidence is anchored to the validated page, quote, and source
+            chunk. Coordinate-level boxes are unavailable because the current
+            parser does not provide trustworthy bounding coordinates.
+          </p>
+        )}
         <div className="evidence-trust">
           <span aria-hidden="true">✓</span>
           <p>
-            <strong>Evidence link validated</strong>
+            <strong>
+              {linkedQuote
+                ? "Evidence link validated"
+                : "Authorized source context"}
+            </strong>
             <br />
-            This field points to an exact quote in the authorized source chunk.
+            {linkedQuote
+              ? "This field points to an exact quote in the authorized source chunk."
+              : "This result opens the authorized source chunk; no field-level quote is implied."}
           </p>
         </div>
       </div>
